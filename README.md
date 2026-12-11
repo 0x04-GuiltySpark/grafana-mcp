@@ -1,8 +1,8 @@
 # Streaming Tech Grafana MCP
 
-Connect an MCP client to a Grafana installation over stateless Streamable HTTP. Grafana credentials stay inside the container; agents get a pinned, read-only allowlist of tools from Grafana's official [`mcp-grafana`](https://github.com/grafana/mcp-grafana) binary alongside deep investigation tools for Alertmanager, silences, rule provisioning, dashboard revisions, Prometheus, Loki, Graphite, Tempo, SQL and generic datasource plugins.
+Connect an MCP client to a Grafana installation over stateless Streamable HTTP. Grafana credentials stay inside the container; clients get a pinned, read-only allowlist of tools from Grafana's official [`mcp-grafana`](https://github.com/grafana/mcp-grafana) binary alongside additional observability, Alertmanager, rule provisioning, dashboard revision, SQL and configurable datasource inspection tools.
 
-The service runs in Docker as a non-root user with a read-only root filesystem, enforces DNS-rebinding protection and credential/webhook redaction across configuration reads and logs, disables upstream telemetry and proxied MCP auto-discovery, and optionally includes a separate policy-controlled resource administration sidecar (`Dockerfile.resources`).
+Grafana configuration inspection is read-only; datasource access is governed by backend permissions and the configured mode (`GRAFANA_ALLOW_GENERIC_DATASOURCES`). The service runs in Docker as a non-root user with a read-only root filesystem, enforces DNS-rebinding protection and credential/webhook redaction across configuration reads and logs, disables upstream telemetry and proxied MCP auto-discovery, and includes an optional separate policy-controlled resource administration sidecar (`Dockerfile.resources`).
 
 ## Requirements
 
@@ -15,17 +15,17 @@ The service runs in Docker as a non-root user with a read-only root filesystem, 
 
 Grafana publishes the official [Grafana MCP Server](https://github.com/grafana/mcp-grafana) (`grafana/mcp-grafana`). That binary is a strong foundation for standard Grafana dashboard, Prometheus, Loki, Pyroscope and alerting queries, and this container embeds its pinned release binary (`2.3.0`) directly without vendoring or modifying its Go source.
 
-Streaming Tech Grafana MCP exists to wrap that pinned binary with a hardened Streamable HTTP boundary and add the deep incident-investigation capabilities that containerised coding agents need in production:
+Streaming Tech Grafana MCP provides containerised MCP access to Grafana, combining pinned upstream tools with additional observability, datasource and configuration inspection capabilities, alongside optional resource administration:
 
 | Dimension | Streaming Tech Grafana MCP | Official `grafana/mcp-grafana` |
 | --- | --- | --- |
-| **Investigation & Alertmanager depth** | **Pro:** Adds ~27 built-in diagnostic tools covering label-only and rule-specific silences, Alertmanager alerts/groups/status/config history, receiver runtime status, notification templates, full rule/group provisioning exports, dashboard revisions, library panels, Loki log context, Prometheus scrape targets/exemplars/series, Graphite, Tempo TraceQL, SQL and `explain_alert_notifications`. | **Con:** Exposes core Grafana, Prometheus, Loki, Pyroscope and alerting rule/routing tools; lacks deep Alertmanager inspection, Loki log context windows, Graphite, Tempo TraceQL, SQL and panel query replay. |
-| **Generic vs strict read-only datasource modes** | **Pro:** Supports both generic datasource plugin queries/proxy/resources (`GRAFANA_ALLOW_GENERIC_DATASOURCES=true`, default) and a strict read-only observability/SQL allowlist (`GRAFANA_ALLOW_GENERIC_DATASOURCES=false`) for high-isolation appliances. | **Mixed:** Relies on category flags and `--disable-write`; does not provide a unified plugin-agnostic `/api/ds/query` or datasource proxy/resource wrapper with fixed-origin enforcement. |
+| **Observability & Alertmanager depth** | **Pro:** Adds ~27 built-in diagnostic tools covering label-only and rule-specific silences, Alertmanager alerts/groups/status/config history, receiver runtime status, notification templates, full rule/group provisioning exports, dashboard revisions, library panels, Loki log context, Prometheus scrape targets/exemplars/series, Graphite, Tempo TraceQL, SQL and `explain_alert_notifications`. | **Con:** Exposes core Grafana, Prometheus, Loki, Pyroscope and alerting rule/routing tools; lacks deep Alertmanager inspection, Loki log context windows, Graphite, Tempo TraceQL, SQL and panel query replay. |
+| **Generic vs strict read-only datasource modes** | **Pro:** Supports both generic datasource plugin queries/proxy/resources (`GRAFANA_ALLOW_GENERIC_DATASOURCES=true`, default, governed by backend permissions) and a strict read-only observability/SQL allowlist (`GRAFANA_ALLOW_GENERIC_DATASOURCES=false`) for high-isolation deployments. | **Mixed:** Relies on category flags and `--disable-write`; does not provide a unified plugin-agnostic `/api/ds/query` or datasource proxy/resource wrapper with fixed-origin enforcement. |
 | **Fail-closed upstream pinning & redaction** | **Pro:** Runs `mcp-grafana` privately over stdio with `--disable-write --disable-proxied --usage-stats disabled`, filters tools through an explicit read-only allowlist, validates datasource types, blocks per-call URL/token overrides, redacts tokens, webhook URLs and embedded Alertmanager YAML, and caps payloads at 4 MiB / 45s. | **Con:** Upstream releases can add new tools or proxied capabilities automatically, and configuration/webhook responses are returned without a wrapper-level redaction layer. |
-| **Controlled resource administration** | **Pro:** Includes an optional, separate `Dockerfile.resources` sidecar for opt-in dashboard/alert export & import (with dry-run diffs and revision checks), silence management and contact-point/notification-policy updates without mixing write authority into read-only investigation sidecars. | **Con:** Write operations are enabled globally by omitting `--disable-write` on the same server. |
-| **Upstream lag & scope** | **Con:** New upstream `mcp-grafana` tools require an explicit allowlist update before agents can discover them, and browser-only Grafana plugin JavaScript/transformations are not executed. | **Pro:** Exposes newly added upstream Grafana MCP features immediately on upgrade. |
+| **Controlled resource administration** | **Pro:** Includes an optional, separate `Dockerfile.resources` sidecar for opt-in dashboard/alert export & import (with dry-run diffs and revision checks), silence management and contact-point/notification-policy updates without mixing Grafana configuration writes into the investigation sidecar. | **Con:** Write operations are enabled globally by omitting `--disable-write` on the same server. |
+| **Upstream lag & scope** | **Con:** New upstream `mcp-grafana` tools require an explicit allowlist update before clients can discover them, and browser-only Grafana plugin JavaScript/transformations are not executed. | **Pro:** Exposes newly added upstream Grafana MCP features immediately on upgrade. |
 
-Choose the official `grafana/mcp-grafana` binary directly when you want raw upstream features with minimal moving parts. Choose Streaming Tech Grafana MCP when you run containerised agents across multiple Grafana instances and want fail-closed upstream pinning, deep Alertmanager/observability diagnostics, webhook/token redaction and configurable generic or strict read-only datasource boundaries.
+Choose the official `grafana/mcp-grafana` binary directly when you want raw upstream features with minimal moving parts. Choose Streaming Tech Grafana MCP when you want containerised MCP access across one or more Grafana instances with fail-closed upstream pinning, extended Alertmanager/observability diagnostics, webhook/token redaction and configurable generic or strict read-only datasource boundaries.
 
 ## Configure Grafana authentication
 
@@ -59,7 +59,7 @@ Set `GRAFANA_ALLOW_GENERIC_DATASOURCES=false` for strict read-only deployments w
 
 ### Run on a Docker host
 
-Use [docker-compose.yml](docker-compose.yml) when your MCP client runs on the host. It publishes the port on loopback so your host agent can connect to **`http://127.0.0.1:8000/mcp`**.
+Use [docker-compose.yml](docker-compose.yml) when your MCP client runs on the host. It publishes the port on loopback so your host client can connect to **`http://127.0.0.1:8000/mcp`**.
 
 ```bash
 docker compose up -d
@@ -67,7 +67,7 @@ docker compose up -d
 
 ### Run as a sidecar
 
-Use [docker-compose.sidecar.yml](docker-compose.sidecar.yml) when your agent runs in a Docker stack. Attach the agent to the template's private `mcp` network and connect to **`http://grafana-mcp:8000/mcp`**. The template sets `hostname: grafana-mcp` so DNS rebinding protection accepts the service DNS name.
+Use [docker-compose.sidecar.yml](docker-compose.sidecar.yml) when your MCP client runs in a Docker stack. Attach the client to the template's private `mcp` network and connect to **`http://grafana-mcp:8000/mcp`**. The template sets `hostname: grafana-mcp` so DNS rebinding protection accepts the service DNS name.
 
 ```bash
 docker compose -f docker-compose.sidecar.yml up -d
@@ -115,7 +115,7 @@ For a sidecar deployment, check `/health` from the shared client network; the ex
 
 ## Tools, resource administration and troubleshooting
 
-- See the [tools guide](docs/tools.md) for the complete diagnostic tool catalogue, generic vs strict read-only datasource behaviour, alert annotation guidance, resolved-notification checks and offline `helper_scripts/`.
+- See the [tools guide](docs/tools.md) for the complete diagnostic tool catalogue, generic vs strict read-only datasource behaviour, alert annotation guidance, resolved-notification inspection and optional standalone `helper_scripts/` utilities.
 - See the [resource administration guide](docs/resources.md) if you want to build and deploy the separate `Dockerfile.resources` sidecar for opt-in dashboard/alert exports & imports, silence writes and contact-point/notification-policy updates.
 
 | Symptom | Check |

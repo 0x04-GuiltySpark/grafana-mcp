@@ -47,5 +47,11 @@ Configuration-bearing upstream tools redact credentials and webhook URLs before 
 
 - **Limits:** 30-second upstream HTTP timeout, 45-second per-call MCP timeout, 4 concurrent calls, 4 MiB request and response ceiling, HTTP redirects disabled, and no automatic retries.
 - **Alert annotations:** Use `get_annotations` with `type="alert"`, epoch-millisecond `from`/`to` values, a small `limit` (for example 20) and optional `alertUid` to inspect recorded firing/recovery transitions.
-- **Resolved notifications:** When investigating missing alert recovery notifications (for example with Squadcast or webhook receivers), inspect `alerting_manage_routing` (`get_notification_policies` and `get_contact_point`) to check `disableResolveMessage`. Webhook URLs are redacted automatically.
-- **Offline JSON helpers:** `helper_scripts/` contains standalone Python parsers (`format_logs.py`, `parse_cpu.py`, `parse_memory.py`, `parse_uptime.py`, `parse_cadvisor_uptime.py`, `parse_node_history.py`) for locally summarising exported Prometheus/Loki JSON without making network calls.
+- **Resolved notifications:** Notification receiver configuration, including `disableResolveMessage`, can be inspected using the notification routing and contact-point tools (`alerting_manage_routing` with `get_notification_policies` and `get_contact_point`). Webhook URLs are redacted automatically.
+
+## Optional standalone helper scripts
+
+The `helper_scripts/` directory contains optional standalone offline Python CLI utilities (`format_logs.py`, `parse_cpu.py`, `parse_memory.py`, `parse_uptime.py`, `parse_cadvisor_uptime.py`, `parse_node_history.py`) for locally summarising exported Prometheus or Loki JSON files without making network calls. They are not required to use the MCP service, and MCP clients do not need repository clones or local shell/filesystem access to call Grafana MCP tools.
+
+- `parse_cpu.py` and `parse_memory.py` print min/max/average statistics for each metric series; pass `--threshold <value>` optionally to list samples exceeding a caller-supplied threshold (no default threshold is assumed).
+- `format_logs.py` accepts flattened log lists or Loki `data.result` stream JSON. For structured JSON log lines it recognises `message`, `level`, `method`, `path`, `status` and a configurable duration field (`--duration-field`, default `duration_in_ms`), and resolves host labels via `--host-labels` (default `source_hostname,host,instance`).

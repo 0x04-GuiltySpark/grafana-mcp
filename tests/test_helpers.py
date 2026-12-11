@@ -62,6 +62,8 @@ def test_node_and_statistical_parsers_use_generic_labels() -> None:
     cpu = execute("parse_cpu.py", str(FIXTURES / "series.json"), "--node-label", "node_name")
     memory = execute("parse_memory.py", str(FIXTURES / "series.json"), "--threshold", "0")
     assert cpu.returncode == memory.returncode == 0
+    assert "Samples exceeding" not in cpu.stdout
+    assert "Samples exceeding" in memory.stdout
 
 
 def test_empty_or_malformed_series_fail_clearly(tmp_path: Path) -> None:

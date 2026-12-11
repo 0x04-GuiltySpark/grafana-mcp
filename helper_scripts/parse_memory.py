@@ -2,4 +2,4 @@
 from statistics_common import run
 
 if __name__ == "__main__":
-    raise SystemExit(run("memory", "%", 90.0))
+    raise SystemExit(run("memory", "%"))

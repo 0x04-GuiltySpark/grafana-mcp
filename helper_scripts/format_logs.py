@@ -47,7 +47,13 @@ def flatten(value: Any) -> list[dict[str, Any]]:
     return entries
 
 
-def parse_entry(entry: Any, index: int) -> dict[str, Any]:
+def parse_entry(
+    entry: Any,
+    index: int,
+    *,
+    host_labels: tuple[str, ...] = ("source_hostname", "host", "instance"),
+    duration_field: str = "duration_in_ms",
+) -> dict[str, Any]:
     if not isinstance(entry, dict):
         raise InputError(f"log record {index} must be an object")
     if "timestamp" not in entry or "line" not in entry:
@@ -78,31 +84,46 @@ def parse_entry(entry: Any, index: int) -> dict[str, Any]:
         method, path = decoded.get("method"), decoded.get("path")
         if method and path:
             status_value = decoded.get("status", "?")
-            duration = decoded.get("duration_in_ms", "?")
+            duration = decoded.get(duration_field, "?")
             message = f"{method} {path} -> Status {status_value} ({duration}ms) | {message}"
     else:
         message = line
         level = str(labels.get("level", "UNKNOWN")).upper()
-    host = (
-        labels.get("source_hostname") or labels.get("host") or labels.get("instance") or "unknown"
-    )
+    host = next((str(labels[name]) for name in host_labels if labels.get(name)), "unknown")
     return {"when": when, "level": level, "host": host, "message": message}
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Format flattened or Loki stream-shaped JSON logs."
+        description=(
+            "Format flattened or Loki stream-shaped JSON logs. Structured JSON lines may include "
+            "message, level, method, path, status and a configurable duration field."
+        )
     )
     parser.add_argument("input_file")
     parser.add_argument("-l", "--limit", type=int, default=30)
+    parser.add_argument(
+        "--host-labels",
+        default="source_hostname,host,instance",
+        help="Comma-separated stream label names checked in order for the host column.",
+    )
+    parser.add_argument(
+        "--duration-field",
+        default="duration_in_ms",
+        help="JSON field name used for request duration when method and path are present.",
+    )
     args = parser.parse_args(argv)
     if args.limit < 1:
         parser.error("--limit must be positive")
+    host_labels = tuple(item.strip() for item in args.host_labels.split(",") if item.strip())
     try:
         entries = flatten(load_json(args.input_file))
         if not entries:
             raise InputError("input contains no log records")
-        parsed = [parse_entry(entry, index) for index, entry in enumerate(entries)]
+        parsed = [
+            parse_entry(entry, index, host_labels=host_labels, duration_field=args.duration_field)
+            for index, entry in enumerate(entries)
+        ]
     except InputError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
