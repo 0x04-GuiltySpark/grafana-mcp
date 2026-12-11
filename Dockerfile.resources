@@ -1,0 +1,50 @@
+FROM ghcr.io/astral-sh/uv:0.12.7 AS uv
+
+FROM python:3.12-slim AS source
+
+LABEL org.opencontainers.image.title="Streaming Tech Grafana Resource MCP" \
+      org.opencontainers.image.source="https://github.com/Streaming-Tech/grafana-mcp"
+
+COPY --from=uv /uv /usr/local/bin/uv
+WORKDIR /app
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
+
+# Keep export/import behaviour pinned to its public upstream script.
+ADD --chmod=0444 --checksum=sha256:ffa7acf97c9d7d35ccb0eb889e44471571ed1f07f22b295ae83c9a46fe207c5c \
+    https://raw.githubusercontent.com/Josh5/grafana-docker-swarm/25b7d4b692f5d38ff5cfed5ce8e6ebd6bc29fa3b/scripts/sync_grafana_resources.py \
+    /app/sync_grafana_resources.py
+COPY LICENSE.md resource_server.py ./
+RUN chmod a+rX LICENSE.md resource_server.py
+
+FROM source AS test
+COPY tests/test_resources.py tests/test_resources.py
+RUN uv sync --locked --no-install-project \
+    && chmod -R a+rX tests /app/.venv
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    RUFF_CACHE_DIR=/tmp/ruff-cache
+USER 1000:1000
+RUN /app/.venv/bin/ruff format --check resource_server.py tests/test_resources.py \
+    && /app/.venv/bin/ruff check resource_server.py tests/test_resources.py \
+    && /app/.venv/bin/pytest -q -o cache_dir=/tmp/pytest-cache tests/test_resources.py
+
+FROM python:3.12-slim AS runtime
+
+LABEL org.opencontainers.image.title="Streaming Tech Grafana Resource MCP" \
+      org.opencontainers.image.source="https://github.com/Streaming-Tech/grafana-mcp" \
+      org.opencontainers.image.revision="25b7d4b692f5d38ff5cfed5ce8e6ebd6bc29fa3b"
+
+WORKDIR /app
+COPY --from=source /app/.venv /app/.venv
+COPY --from=source /app/sync_grafana_resources.py /app/LICENSE.md /app/resource_server.py ./
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=8000
+USER 1000:1000
+RUN /app/.venv/bin/python -c "import resource_server"
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["/app/.venv/bin/python", "-c", "import os; from urllib.request import urlopen; urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8000\")}/health', timeout=3).close()"]
+CMD ["/app/.venv/bin/python", "/app/resource_server.py"]

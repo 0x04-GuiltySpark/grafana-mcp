@@ -1,0 +1,33 @@
+[project]
+name = "streaming-tech-grafana-mcp"
+version = "0.1.0"
+description = "Connect AI agents to Grafana over Streamable HTTP with pinned upstream tools, deep diagnostics, generic or strict read-only datasource access and optional resource administration"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.28,<0.29",
+    "mcp==1.30.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.4,<9", "ruff>=0.12,<1"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.format]
+line-ending = "lf"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501", "SIM105"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src", "helper_scripts", "server", "resource_server", "sync_grafana_resources"]

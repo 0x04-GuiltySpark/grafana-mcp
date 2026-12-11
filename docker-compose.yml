@@ -1,0 +1,35 @@
+# Configure GRAFANA_URL and GRAFANA_SERVICE_ACCOUNT_TOKEN in .env, then run:
+# docker compose up -d
+services:
+  grafana-mcp:
+    image: ghcr.io/streaming-tech/grafana-mcp:latest
+    restart: unless-stopped
+    user: '1000:1000'
+    env_file: .env
+    environment:
+      PORT: ${PORT:-8000}
+      GRAFANA_URL: ${GRAFANA_URL:?Set GRAFANA_URL in .env}
+      GRAFANA_SERVICE_ACCOUNT_TOKEN: ${GRAFANA_SERVICE_ACCOUNT_TOKEN:?Set GRAFANA_SERVICE_ACCOUNT_TOKEN in .env}
+      GRAFANA_ORG_ID: ${GRAFANA_ORG_ID:-1}
+      GRAFANA_ALLOW_URL_OVERRIDE: 'false'
+      GRAFANA_ALLOW_GENERIC_DATASOURCES: ${GRAFANA_ALLOW_GENERIC_DATASOURCES:-true}
+      GRAFANA_MCP_ALLOWED_HOSTS: ${GRAFANA_MCP_ALLOWED_HOSTS:-}
+    ports:
+      - '127.0.0.1:${PORT:-8000}:${PORT:-8000}'
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test:
+        - CMD
+        - /app/.venv/bin/python
+        - -c
+        - "import os; from urllib.request import urlopen; urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8000\")}/health', timeout=3).close()"
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3

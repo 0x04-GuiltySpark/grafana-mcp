@@ -1,0 +1,6 @@
+[
+  {
+    "metric": {"instance": "192.0.2.10:9100", "node_name": "example-worker-a", "node_id": "node-a", "nodename": "worker-a.example.invalid"},
+    "values": [[1700000000, "1"], [1700000060, "0"], [1700000120, "1"]]
+  }
+]

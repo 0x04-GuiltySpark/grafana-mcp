@@ -1,0 +1,11 @@
+*
+!Dockerfile.resources
+!LICENSE.md
+!pyproject.toml
+!uv.lock
+!resource_server.py
+!tests
+!tests/__init__.py
+!tests/test_resources.py
+**/__pycache__
+**/*.pyc

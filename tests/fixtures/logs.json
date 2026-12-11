@@ -1,0 +1,10 @@
+{
+  "data": {
+    "result": [
+      {
+        "stream": {"instance": "192.0.2.10", "level": "info"},
+        "values": [["1700000000000000000", "{\"message\":\"generic fixture\",\"level\":6}"]]
+      }
+    ]
+  }
+}

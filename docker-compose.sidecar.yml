@@ -1,0 +1,50 @@
+# No host port is published. Attach your MCP client to the mcp network.
+# Configure .env, then run: docker compose -f docker-compose.sidecar.yml up -d
+services:
+  grafana-mcp:
+    image: ghcr.io/streaming-tech/grafana-mcp:latest
+    # Keep hostname aligned with the service DNS name for DNS rebinding protection.
+    hostname: grafana-mcp
+    restart: unless-stopped
+    user: '1000:1000'
+    env_file: .env
+    environment:
+      PORT: ${PORT:-8000}
+      GRAFANA_URL: ${GRAFANA_URL:?Set GRAFANA_URL in .env}
+      GRAFANA_SERVICE_ACCOUNT_TOKEN: ${GRAFANA_SERVICE_ACCOUNT_TOKEN:?Set GRAFANA_SERVICE_ACCOUNT_TOKEN in .env}
+      GRAFANA_ORG_ID: ${GRAFANA_ORG_ID:-1}
+      GRAFANA_ALLOW_URL_OVERRIDE: 'false'
+      GRAFANA_ALLOW_GENERIC_DATASOURCES: ${GRAFANA_ALLOW_GENERIC_DATASOURCES:-true}
+      GRAFANA_MCP_ALLOWED_HOSTS: ${GRAFANA_MCP_ALLOWED_HOSTS:-}
+    networks:
+      - mcp
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test:
+        - CMD
+        - /app/.venv/bin/python
+        - -c
+        - "import os; from urllib.request import urlopen; urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8000\")}/health', timeout=3).close()"
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  # Add your actual client service, retaining any other networks it needs:
+  # mcp-client:
+  #   image: your-client-image:your-pinned-version
+  #   networks:
+  #     - mcp
+  #   depends_on:
+  #     grafana-mcp:
+  #       condition: service_healthy
+  # Configure that client to use http://grafana-mcp:8000/mcp.
+
+networks:
+  mcp:
