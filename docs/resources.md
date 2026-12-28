@@ -1,6 +1,6 @@
 # Optional Grafana resource administration MCP
 
-`Dockerfile.resources` builds a separate, policy-controlled MCP sidecar (`resource_server.py`) for explicit Grafana administration operations: dashboard and alert-rule-group exports/imports, silence management, existing contact-point updates and organisation notification-policy updates. Keeping administration in its own container separates Grafana configuration write authority from read-only investigation sidecars.
+`Dockerfile.resources` builds a separate, policy-controlled MCP sidecar (`resource_server.py`), published as `ghcr.io/streaming-tech/grafana-mcp-resources:latest`, for explicit Grafana administration operations: dashboard and alert-rule-group exports/imports, silence management, existing contact-point updates and organisation notification-policy updates. Keeping administration in its own container separates Grafana configuration write authority from read-only investigation sidecars.
 
 It wraps the pinned public [`sync_grafana_resources.py`](https://github.com/Josh5/grafana-docker-swarm/blob/25b7d4b692f5d38ff5cfed5ce8e6ebd6bc29fa3b/scripts/sync_grafana_resources.py) script (downloaded and SHA-256 verified at image build time) alongside MCP-specific silence and notification handlers.
 
